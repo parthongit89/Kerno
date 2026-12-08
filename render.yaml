@@ -7,4 +7,8 @@ services:
     healthCheckPath: /api/health
     envVars:
       - key: KERNO_CORS_ORIGINS
-        value: "*"
+        value: "https://kerno-nine.vercel.app"
+      - key: DATABASE_URL
+        sync: false
+      - key: DEBUG
+        value: "false"

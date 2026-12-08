@@ -1,26 +1,33 @@
+import hashlib
 import json
 import logging
-import os
 import re
 import time
+from collections import defaultdict, deque
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import joblib
 import pandas as pd
-from fastapi import FastAPI, Request, status
+from fastapi import FastAPI, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from .config import BASE_DIR, settings
+from .db import (
+    check_db_health,
+    create_db_engine,
+    init_db,
+    record_prediction_log,
+    upsert_registered_model,
+)
 from .schemas import MODEL_ID_PATTERN, FeatureSpec, ModelSpec, PredictRequest, PredictResponse
 
 logger = logging.getLogger("kerno")
-
-BASE_DIR = Path(__file__).resolve().parent.parent
-DEFAULT_MODELS_DIR = Path(os.getenv("KERNO_MODELS_DIR", BASE_DIR / "models"))
 FRONTEND_DIR = BASE_DIR / "frontend"
 
 
@@ -37,20 +44,55 @@ class LoadedModel:
     pipeline: Any
     model_path: Path
     mtime_ns: int
+    sha256: str
 
 
-app = FastAPI(title="Kerno", version="0.1.0", description="Open-Source ML Model Registry & Interactive Playground")
-app.state.models_dir = DEFAULT_MODELS_DIR
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    init_db(application.state.db_engine)
+    yield
+    if application.state.db_engine is not None:
+        application.state.db_engine.dispose()
+
+
+app = FastAPI(
+    title="Kerno",
+    version="0.1.0",
+    description="Open-Source ML Model Registry & Interactive Playground",
+    debug=settings.DEBUG,
+    lifespan=lifespan,
+)
+app.state.models_dir = settings.KERNO_MODELS_DIR
 app.state.registry_cache = {}  # type: dict[str, LoadedModel]
+app.state.db_engine = create_db_engine(settings.DATABASE_URL)
+# ponytail: in-memory sliding window per IP; swap for Redis/slowapi if scaling to multi-worker replicas
+app.state.rate_buckets = defaultdict(deque)  # type: dict[str, deque[float]]
+app.state.rate_limit_per_min = settings.KERNO_RATE_LIMIT_PER_MIN
 
-_cors_origins = [o.strip() for o in os.getenv("KERNO_CORS_ORIGINS", "*").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=_cors_origins,
+    allow_origins=settings.cors_origins,
     allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type"],
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next) -> Response:
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com; "
+        "img-src 'self' data:; "
+        "connect-src 'self' https://*.onrender.com http://127.0.0.1:* http://localhost:*;"
+    )
+    return response
 
 
 @app.exception_handler(AppException)
@@ -67,6 +109,28 @@ async def validation_exception_handler(_: Request, exc: RequestValidationError) 
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
         content={"success": False, "error": {"code": "VALIDATION_ERROR", "message": str(exc.errors())}},
     )
+
+
+def _enforce_rate_limit(request: Request) -> None:
+    limit = app.state.rate_limit_per_min
+    if limit <= 0:
+        return
+    client_ip = request.client.host if request.client else "unknown"
+    now = time.monotonic()
+    bucket = app.state.rate_buckets[client_ip]
+    while bucket and now - bucket[0] > 60.0:
+        bucket.popleft()
+    if len(bucket) >= limit:
+        raise AppException(status.HTTP_429_TOO_MANY_REQUESTS, "RATE_LIMITED", "Too many prediction requests.")
+    bucket.append(now)
+
+
+def _file_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def _discover_pairs(models_dir: Path) -> list[tuple[str, Path, Path]]:
@@ -103,8 +167,20 @@ def _load_registry(models_dir: Path, cache: dict[str, LoadedModel]) -> tuple[lis
 
             cached = cache.get(spec.model_id)
             if cached is None or cached.mtime_ns != mtime_ns:
+                sha256 = _file_sha256(model_path)
                 pipeline = joblib.load(model_path)
-                cache[spec.model_id] = LoadedModel(spec=spec, pipeline=pipeline, model_path=model_path, mtime_ns=mtime_ns)
+                cache[spec.model_id] = LoadedModel(
+                    spec=spec, pipeline=pipeline, model_path=model_path, mtime_ns=mtime_ns, sha256=sha256
+                )
+                upsert_registered_model(
+                    app.state.db_engine,
+                    model_id=spec.model_id,
+                    name=spec.name,
+                    version=spec.version,
+                    task=spec.task,
+                    joblib_sha256=sha256,
+                    spec_json=spec.model_dump_json(),
+                )
 
             seen_ids.add(spec.model_id)
             specs.append(spec)
@@ -206,7 +282,12 @@ def _to_json_scalar(value: Any) -> Any:
 @app.get("/api/health")
 async def health() -> dict[str, Any]:
     specs, _ = _load_registry(app.state.models_dir, app.state.registry_cache)
-    return {"success": True, "status": "ok", "models_loaded": len(specs)}
+    return {
+        "success": True,
+        "status": "ok",
+        "models_loaded": len(specs),
+        "database": check_db_health(app.state.db_engine),
+    }
 
 
 @app.get("/api/models")
@@ -228,7 +309,9 @@ async def get_model(model_id: str) -> dict[str, Any]:
 
 @app.post("/predict/{model_id}", response_model=PredictResponse)
 @app.post("/api/predict/{model_id}", response_model=PredictResponse)
-async def predict(model_id: str, payload: PredictRequest) -> PredictResponse:
+async def predict(model_id: str, payload: PredictRequest, request: Request) -> PredictResponse:
+    _enforce_rate_limit(request)
+
     if not MODEL_ID_PATTERN.match(model_id):
         raise AppException(status.HTTP_400_BAD_REQUEST, "INVALID_MODEL_ID", "Invalid model_id format.")
 
@@ -237,16 +320,20 @@ async def predict(model_id: str, payload: PredictRequest) -> PredictResponse:
     if loaded is None:
         raise AppException(status.HTTP_404_NOT_FOUND, "MODEL_NOT_FOUND", f"Model '{model_id}' not found.")
 
-    if payload.inputs is not None:
-        raw_inputs = payload.inputs
-    elif payload.message is not None:
-        raw_inputs = _parse_chat_message(payload.message, loaded.spec.features)
-    else:
-        raise AppException(status.HTTP_400_BAD_REQUEST, "MISSING_PAYLOAD", "Provide either 'inputs' or 'message'.")
+    try:
+        if payload.inputs is not None:
+            raw_inputs = payload.inputs
+        elif payload.message is not None:
+            raw_inputs = _parse_chat_message(payload.message, loaded.spec.features)
+        else:
+            raise AppException(status.HTTP_400_BAD_REQUEST, "MISSING_PAYLOAD", "Provide either 'inputs' or 'message'.")
 
-    parsed_inputs = _validate_inputs(raw_inputs, loaded.spec.features)
+        parsed_inputs = _validate_inputs(raw_inputs, loaded.spec.features)
+    except AppException as exc:
+        record_prediction_log(app.state.db_engine, model_id=model_id, status_code=exc.status_code, error_code=exc.error_code)
+        raise
+
     df = pd.DataFrame([parsed_inputs], columns=[f.name for f in loaded.spec.features])
-
     started = time.perf_counter()
     try:
         raw_pred = loaded.pipeline.predict(df)[0]
@@ -257,11 +344,13 @@ async def predict(model_id: str, payload: PredictRequest) -> PredictResponse:
             probs = loaded.pipeline.predict_proba(df)[0]
             classes = getattr(loaded.pipeline, "classes_", list(range(len(probs))))
             probabilities = {str(_to_json_scalar(cls)): round(float(p), 4) for cls, p in zip(classes, probs)}
-    except Exception as exc:
+    except Exception:
         logger.exception("Inference failed for model %s", model_id)
-        raise AppException(status.HTTP_500_INTERNAL_SERVER_ERROR, "INFERENCE_ERROR", f"Inference failed: {exc}") from exc
+        record_prediction_log(app.state.db_engine, model_id=model_id, status_code=500, error_code="INFERENCE_ERROR")
+        raise AppException(status.HTTP_500_INTERNAL_SERVER_ERROR, "INFERENCE_ERROR", "Internal inference error.")
 
     latency_ms = round((time.perf_counter() - started) * 1000, 2)
+    record_prediction_log(app.state.db_engine, model_id=model_id, status_code=200, latency_ms=latency_ms)
     return PredictResponse(
         model_id=model_id,
         prediction=prediction,

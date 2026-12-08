@@ -41,7 +41,14 @@ class ModelSpec(BaseModel):
 
 class PredictRequest(BaseModel):
     inputs: dict[str, Any] | None = None
-    message: str | None = None
+    message: str | None = Field(default=None, max_length=4096)
+
+    @field_validator("inputs")
+    @classmethod
+    def limit_input_keys(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        if value is not None and len(value) > 64:
+            raise ValueError("inputs cannot exceed 64 keys.")
+        return value
 
 
 class PredictResponse(BaseModel):
