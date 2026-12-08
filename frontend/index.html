@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kerno — ML Model Registry &amp; Interactive Playground</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,400..700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="workspace">
+    <!-- Column 1: Model Registry Sidebar -->
+    <aside class="sidebar" aria-label="Model Registry">
+      <div class="brand-row">
+        <div class="brand">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span class="brand-name">Kerno</span>
+          <span class="version-pill">v0.1</span>
+        </div>
+        <button id="refresh-btn" class="icon-btn" type="button" title="Rescan /models">↻</button>
+      </div>
+
+      <div class="search-wrap">
+        <input id="model-search" type="search" placeholder="Filter models..." autocomplete="off" />
+      </div>
+
+      <div class="sidebar-section-label">
+        <span>Registry</span>
+        <span id="model-count" class="tabular-num">0</span>
+      </div>
+
+      <nav id="model-list" class="model-list" aria-label="Registered models"></nav>
+
+      <div class="sidebar-footer">
+        <span class="status-indicator" id="registry-status">Empty registry</span>
+        <code class="path-chip">/models</code>
+      </div>
+    </aside>
+
+    <!-- Column 2: Self-Documented Model Card / Empty State -->
+    <main class="main-panel" id="main-panel">
+      <!-- Populated dynamically by app.js -->
+    </main>
+
+    <!-- Column 3: Universal Chat-Style Live Predictor -->
+    <section class="chat-panel" aria-label="Interactive Inference Playground">
+      <header class="chat-header">
+        <div>
+          <h2>Inference Playground</h2>
+          <p id="chat-subtitle" class="muted">Select a model to run live predictions</p>
+        </div>
+        <button id="fill-example-btn" class="pill-btn" type="button" disabled>Fill Example</button>
+      </header>
+
+      <div id="chat-messages" class="chat-messages" aria-live="polite"></div>
+
+      <form id="chat-form" class="chat-input-area">
+        <textarea
+          id="chat-input"
+          rows="2"
+          placeholder="Select a model first..."
+          disabled
+        ></textarea>
+        <div class="chat-actions">
+          <span class="muted hint-text">Accepts JSON, <code>key=value</code>, or CSV</span>
+          <button id="send-btn" class="pill-btn" type="submit" disabled>Predict</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
