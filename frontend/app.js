@@ -1,5 +1,6 @@
-const API_BASE = (window.KERNO_API_BASE || "").replace(/\/$/, "");
-const apiUrl = (path) => `${API_BASE}${path}`;
+const STORAGE_KEY = "kerno_api_base";
+const getApiBase = () => (localStorage.getItem(STORAGE_KEY) || window.KERNO_API_BASE || "").replace(/\/$/, "");
+const apiUrl = (path) => `${getApiBase()}${path}`;
 
 const state = {
   models: [],
@@ -13,7 +14,20 @@ const els = {
   modelList: document.getElementById("model-list"),
   mainPanel: document.getElementById("main-panel"),
   settingsBtn: document.getElementById("settings-btn"),
+  settingsPopover: document.getElementById("settings-popover"),
+  settingsRegistryStatus: document.getElementById("settings-registry-status"),
+  apiBaseInput: document.getElementById("api-base-input"),
+  saveApiBtn: document.getElementById("save-api-btn"),
+  rescanBtn: document.getElementById("rescan-btn"),
   downloadBtn: document.getElementById("download-btn"),
+  getAppBtn: document.getElementById("get-app-btn"),
+  getAppModal: document.getElementById("get-app-modal"),
+  copyCliBtn: document.getElementById("copy-cli-btn"),
+  moreBtn: document.getElementById("more-btn"),
+  moreMenu: document.getElementById("more-menu"),
+  menuHealth: document.getElementById("menu-health"),
+  healthDot: document.getElementById("health-dot"),
+  menuCopyUrl: document.getElementById("menu-copy-url"),
   tabButtons: document.querySelectorAll(".tab-btn"),
 };
 
@@ -209,11 +223,106 @@ els.tabButtons.forEach((btn) => {
   });
 });
 
-els.settingsBtn.addEventListener("click", fetchModels);
+function closeAllOverlays() {
+  els.moreMenu.hidden = true;
+  els.moreBtn.setAttribute("aria-expanded", "false");
+  els.settingsPopover.hidden = true;
+  els.getAppModal.hidden = true;
+}
+
+els.settingsBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const willOpen = els.settingsPopover.hidden;
+  closeAllOverlays();
+  if (willOpen) {
+    els.settingsRegistryStatus.textContent = `${state.models.length} model${state.models.length === 1 ? "" : "s"}`;
+    els.apiBaseInput.value = getApiBase();
+    els.settingsPopover.hidden = false;
+  }
+});
+
+els.saveApiBtn.addEventListener("click", () => {
+  const val = els.apiBaseInput.value.trim().replace(/\/$/, "");
+  if (val) localStorage.setItem(STORAGE_KEY, val);
+  else localStorage.removeItem(STORAGE_KEY);
+  fetchModels();
+  closeAllOverlays();
+});
+
+els.rescanBtn.addEventListener("click", () => {
+  fetchModels();
+  closeAllOverlays();
+});
+
+els.moreBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  const willOpen = els.moreMenu.hidden;
+  closeAllOverlays();
+  if (willOpen) {
+    els.moreMenu.hidden = false;
+    els.moreBtn.setAttribute("aria-expanded", "true");
+  }
+});
+
+els.menuHealth.addEventListener("click", async () => {
+  els.healthDot.className = "status-dot";
+  try {
+    const res = await fetch(apiUrl("/api/health"));
+    els.healthDot.classList.add(res.ok ? "ok" : "err");
+  } catch {
+    els.healthDot.classList.add("err");
+  }
+});
+
+els.menuCopyUrl.addEventListener("click", async () => {
+  await navigator.clipboard?.writeText(window.location.href);
+  els.menuCopyUrl.textContent = "Copied!";
+  setTimeout(() => {
+    els.menuCopyUrl.textContent = "Copy Link";
+    closeAllOverlays();
+  }, 900);
+});
+
+els.getAppBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  closeAllOverlays();
+  els.getAppModal.hidden = false;
+});
+
+els.copyCliBtn.addEventListener("click", async () => {
+  const cmd = "git clone https://github.com/parthongit89/Kerno.git\ncd Kerno\npip install -r requirements.txt\nuvicorn backend.main:app --reload";
+  await navigator.clipboard?.writeText(cmd);
+  els.copyCliBtn.textContent = "Copied!";
+  setTimeout(() => {
+    els.copyCliBtn.textContent = "Copy Commands";
+  }, 1200);
+});
+
+document.querySelectorAll("[data-close]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.getElementById(btn.dataset.close).hidden = true;
+  });
+});
+
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("#more-menu, #more-btn, #settings-popover, #settings-btn, .modal-card")) {
+    closeAllOverlays();
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeAllOverlays();
+});
 
 els.downloadBtn.addEventListener("click", () => {
-  const model = getSelectedModel();
-  if (!model) return;
+  const model = getSelectedModel() || {
+    model_id: "example_model_v1",
+    name: "Example Classifier",
+    version: "0.1.0",
+    task: "classification",
+    features: [{ name: "feature_1", type: "number", example: 1.0 }],
+    metrics: { accuracy: 0.95 },
+  };
   const blob = new Blob([JSON.stringify(model, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
