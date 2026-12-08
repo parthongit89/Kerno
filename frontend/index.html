@@ -3,7 +3,39 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kerno — ML Model Registry &amp; Interactive Playground</title>
+  <title>Kerno — Open-Source ML Model Registry &amp; Interactive Playground</title>
+  <meta name="description" content="Kerno is a lightweight, open-source Machine Learning Model Registry and interactive inference playground. Drop .joblib pipelines and model_spec.json into /models for instant model cards and live predictions." />
+  <meta name="keywords" content="Kerno, ML model registry, machine learning playground, scikit-learn, FastAPI, joblib, model card, live inference" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#050505" />
+  <link rel="canonical" href="https://kerno-nine.vercel.app/" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+
+  <!-- Open Graph / Social -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Kerno — Open-Source ML Model Registry &amp; Interactive Playground" />
+  <meta property="og:description" content="Turn static .joblib ML pipelines and model_spec.json pairs into self-documented model cards with live inference." />
+  <meta property="og:url" content="https://kerno-nine.vercel.app/" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Kerno — Open-Source ML Model Registry" />
+  <meta name="twitter:description" content="Zero-hardcoding ML model registry and interactive inference playground." />
+
+  <!-- Structured Data (JSON-LD) -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "Kerno",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Web",
+      "description": "Lightweight open-source Machine Learning Model Registry and interactive inference playground.",
+      "url": "https://kerno-nine.vercel.app/",
+      "codeRepository": "https://github.com/parthongit89/Kerno"
+    }
+  </script>
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,400..700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -15,7 +47,7 @@
     <aside class="sidebar" aria-label="Model Registry">
       <div class="sidebar-top">
         <header class="brand-header">
-          <a href="/" class="brand-link">Kerno</a>
+          <h1 class="brand-title"><a href="/" class="brand-link">Kerno</a></h1>
         </header>
 
         <nav class="algos-nav" aria-label="Algorithm families">
