@@ -12,10 +12,12 @@ from backend.main import app
 def main() -> None:
     client = TestClient(app)
 
-    # 1. Verify empty-state defaults
+    # 1. Verify empty-state defaults and static asset routes
     health = client.get("/api/health")
     assert health.status_code == 200 and health.json()["models_loaded"] == 0
     assert client.get("/").status_code == 200
+    assert client.get("/styles.css").status_code == 200
+    assert client.get("/config.js").status_code == 200
 
     # 2. Export a real Scikit-learn model into a temp directory and verify discovery + inference
     X = pd.DataFrame({"x1": [0.0, 1.0, 2.0, 3.0], "x2": [1.0, 0.0, 1.0, 0.0]})

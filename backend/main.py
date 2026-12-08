@@ -11,7 +11,8 @@ import joblib
 import pandas as pd
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .schemas import MODEL_ID_PATTERN, FeatureSpec, ModelSpec, PredictRequest, PredictResponse
@@ -41,6 +42,15 @@ class LoadedModel:
 app = FastAPI(title="Kerno", version="0.1.0", description="Open-Source ML Model Registry & Interactive Playground")
 app.state.models_dir = DEFAULT_MODELS_DIR
 app.state.registry_cache = {}  # type: dict[str, LoadedModel]
+
+_cors_origins = [o.strip() for o in os.getenv("KERNO_CORS_ORIGINS", "*").split(",") if o.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_cors_origins,
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.exception_handler(AppException)
@@ -262,8 +272,4 @@ async def predict(model_id: str, payload: PredictRequest) -> PredictResponse:
 
 
 if FRONTEND_DIR.is_dir():
-    app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
-
-    @app.get("/")
-    async def serve_index() -> FileResponse:
-        return FileResponse(FRONTEND_DIR / "index.html")
+    app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")

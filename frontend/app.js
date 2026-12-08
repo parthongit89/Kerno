@@ -1,3 +1,6 @@
+const API_BASE = (window.KERNO_API_BASE || "").replace(/\/$/, "");
+const apiUrl = (path) => `${API_BASE}${path}`;
+
 const state = {
   models: [],
   selectedId: null,
@@ -156,7 +159,7 @@ function renderAll() {
 
 async function fetchModels() {
   try {
-    const res = await fetch("/api/models");
+    const res = await fetch(apiUrl("/api/models"));
     const data = await res.json();
     state.models = data.models || [];
     if (!getSelectedModel()) {
@@ -172,7 +175,7 @@ async function runPrediction(modelId, message) {
   state.lastError = null;
   state.lastPrediction = null;
   try {
-    const res = await fetch(`/predict/${encodeURIComponent(modelId)}`, {
+    const res = await fetch(apiUrl(`/predict/${encodeURIComponent(modelId)}`), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message }),

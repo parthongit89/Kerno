@@ -55,3 +55,16 @@ Supported layouts in `models/`:
 ```bash
 python check.py
 ```
+
+## Deployment (Render Backend + Vercel Frontend)
+
+1. **Deploy Backend on Render:**
+   - Connect your GitHub repo (`parthongit89/Kerno`) on Render as a **Web Service** (or Blueprint using `render.yaml`).
+   - Build command: `pip install -r requirements.txt`
+   - Start command: `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`
+   - Optional env var: `KERNO_CORS_ORIGINS=https://your-app.vercel.app`
+
+2. **Deploy Frontend on Vercel:**
+   - Set your Render URL in `frontend/config.js` (`window.KERNO_API_BASE = "https://your-render-service.onrender.com";`).
+   - Import the repo in Vercel with **Root Directory** set to `frontend` (no build command needed).
+
