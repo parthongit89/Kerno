@@ -11,64 +11,67 @@
 </head>
 <body>
   <div class="workspace">
-    <!-- Column 1: Model Registry Sidebar -->
+    <!-- 1. Left Sidebar (Fixed 260px) -->
     <aside class="sidebar" aria-label="Model Registry">
-      <div class="brand-row">
-        <div class="brand">
-          <span class="brand-dot" aria-hidden="true"></span>
-          <span class="brand-name">Kerno</span>
-          <span class="version-pill">v0.1</span>
-        </div>
-        <button id="refresh-btn" class="icon-btn" type="button" title="Rescan /models">↻</button>
+      <div class="sidebar-top">
+        <header class="brand-header">
+          <a href="/" class="brand-link">Kerno</a>
+        </header>
+
+        <nav class="algos-nav" aria-label="Algorithm families">
+          <h2 class="algos-heading">Algos</h2>
+          <div id="model-list" class="model-list">
+            <button type="button" class="coming-soon-pill" disabled>Coming Soon</button>
+          </div>
+        </nav>
       </div>
 
-      <div class="search-wrap">
-        <input id="model-search" type="search" placeholder="Filter models..." autocomplete="off" />
-      </div>
+      <footer class="sidebar-footer">
+        <button id="settings-btn" class="icon-btn" type="button" title="Rescan /models" aria-label="Workspace settings">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
 
-      <div class="sidebar-section-label">
-        <span>Registry</span>
-        <span id="model-count" class="tabular-num">0</span>
-      </div>
-
-      <nav id="model-list" class="model-list" aria-label="Registered models"></nav>
-
-      <div class="sidebar-footer">
-        <span class="status-indicator" id="registry-status">Empty registry</span>
-        <code class="path-chip">/models</code>
-      </div>
+        <button class="avatar-btn" type="button" aria-label="User profile">P</button>
+      </footer>
     </aside>
 
-    <!-- Column 2: Self-Documented Model Card / Empty State -->
-    <main class="main-panel" id="main-panel">
-      <!-- Populated dynamically by app.js -->
-    </main>
-
-    <!-- Column 3: Universal Chat-Style Live Predictor -->
-    <section class="chat-panel" aria-label="Interactive Inference Playground">
-      <header class="chat-header">
-        <div>
-          <h2>Inference Playground</h2>
-          <p id="chat-subtitle" class="muted">Select a model to run live predictions</p>
+    <!-- 2. Center Workspace -->
+    <div class="center-workspace">
+      <header class="top-nav">
+        <div class="tablist" role="tablist" aria-label="Model workspace sections">
+          <button type="button" class="tab-btn active" data-tab="overview" role="tab" aria-selected="true">Overview</button>
+          <button type="button" class="tab-btn" data-tab="code" role="tab" aria-selected="false">Code</button>
+          <button type="button" class="tab-btn" data-tab="models" role="tab" aria-selected="false">Models</button>
+          <button type="button" class="tab-btn" data-tab="visualize" role="tab" aria-selected="false">Visualize</button>
         </div>
-        <button id="fill-example-btn" class="pill-btn" type="button" disabled>Fill Example</button>
+
+        <div class="top-actions">
+          <button id="download-btn" class="download-pill" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>Download</span>
+          </button>
+          <button class="tertiary-btn" type="button">Get App</button>
+          <button class="icon-btn more-btn" type="button" aria-label="More options">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <circle cx="12" cy="5" r="1.75"></circle>
+              <circle cx="12" cy="12" r="1.75"></circle>
+              <circle cx="12" cy="19" r="1.75"></circle>
+            </svg>
+          </button>
+        </div>
       </header>
 
-      <div id="chat-messages" class="chat-messages" aria-live="polite"></div>
-
-      <form id="chat-form" class="chat-input-area">
-        <textarea
-          id="chat-input"
-          rows="2"
-          placeholder="Select a model first..."
-          disabled
-        ></textarea>
-        <div class="chat-actions">
-          <span class="muted hint-text">Accepts JSON, <code>key=value</code>, or CSV</span>
-          <button id="send-btn" class="pill-btn" type="submit" disabled>Predict</button>
-        </div>
-      </form>
-    </section>
+      <main id="main-panel" class="main-content">
+        <!-- Blank canvas in empty state; populated dynamically when models exist -->
+      </main>
+    </div>
   </div>
 
   <script src="/static/app.js" defer></script>
